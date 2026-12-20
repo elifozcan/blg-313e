@@ -1,0 +1,26 @@
+_base: default.yaml
+
+paths:
+  raw_dir: data/synthetic/Task01_BrainTumour
+  processed_dir: data/synthetic/processed
+  runs_dir: runs_smoke
+  results_dir: results_smoke
+
+synthetic:
+  n_patients: 14
+  shape: [64, 64, 16]
+
+data: {crop_size: 64, min_brain_frac: 0.05}
+
+model:
+  seg: {base: 8, depth: 3}
+  den: {base: 8, depth: 3}
+
+train:
+  seg: {epochs: 3, batch_size: 16, lr: 2.0e-3, num_workers: 0, max_steps_per_epoch: 30}
+  den: {epochs: 3, batch_size: 8,  lr: 1.0e-3, num_workers: 0, max_steps_per_epoch: 30}
+
+loss:
+  dino: {backbone: random_conv, input_size: 56, layers: [0], channels: [0, 1]}
+
+eval: {max_test_patients: 2, qualitative: {patient_index: 0, level: 0.09}}

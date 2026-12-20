@@ -1,0 +1,56 @@
+seed: 42
+device: auto            # auto | cuda | mps | cpu
+
+paths:
+  raw_dir: data/Task01_BrainTumour        # MSD klasörü (dataset.json, imagesTr, labelsTr)
+  processed_dir: data/processed
+  runs_dir: runs
+  results_dir: results
+
+data:
+  crop_size: 192          # merkez kırpma (MSD: 240x240 -> 192x192)
+  min_brain_frac: 0.05    # bu orandan az beyin içeren dilimler atılır
+  max_patients: null      # hızlı deneme için sınır
+  split: {train: 0.70, val: 0.10, test: 0.20}   # hasta düzeyinde
+  tumor_oversample: 2     # tümör içeren eğitim dilimlerini tekrar say
+
+noise:
+  levels: [0.03, 0.06, 0.09, 0.12]   # Rician sigma / maksimum yoğunluk
+
+model:
+  seg: {base: 32, depth: 4}
+  den: {base: 32, depth: 4}
+
+train:
+  seg: {epochs: 30, batch_size: 16, lr: 1.0e-3, num_workers: 2, max_steps_per_epoch: null}
+  den: {epochs: 30, batch_size: 8,  lr: 3.0e-4, num_workers: 2, max_steps_per_epoch: null}
+
+loss:
+  task:   {pixel_weight: 1.0, seg_weight: 0.1}
+  dino:
+    backbone: dinov2_vits14      # dinov2_vits14 | dinov2_vitb14 | random_conv (sadece smoke test)
+    weights_path: null           # çevrimdışı: yerel .pth (repo_dir ile birlikte)
+    repo_dir: null               # çevrimdışı: yerel facebookresearch/dinov2 klonu
+    input_size: 224              # 14'ün katı
+    layers: [5, 8, 11]
+    channels: [0, 1, 2, 3]       # DINOv2'ye verilecek MR modaliteleri
+    feat_weight: 1.0
+    pixel_weight: 0.1            # kararlılık için küçük pixel terimi (task etiketi kullanmaz)
+    sobel_alpha: 4.0             # w = 1 + alpha * sobel_kenar_gücü
+
+classical:
+  n_jobs: -1            # BM3D/NLM dilim bazında paralel (CPU çekirdekleri)
+  nlm: {patch_size: 5, patch_distance: 6, h_factor: 0.8}
+  aniso: {iters: 15, gamma: 0.15, kappa_factor: 2.0}
+
+eval:
+  methods: [clean, none, nlm, bm3d, aniso, unet_pixel, task_aware, dino_free, dino_nosobel, seg_noisy]
+  batch_size: 16
+  max_test_patients: null
+  slice_stride: 1       # BM3D çok yavaşsa 2-3 yapın (tüm yöntemlere aynı uygulanır)
+  hd95_spacing: 1.0
+  qualitative: {patient_index: 0, level: 0.09}
+  # Amaç 2: dino_free, reference ile "pratikte eşdeğer" mi? (TOST; marjlar metriğin birimindedir)
+  equivalence:
+    reference: task_aware
+    margins: {dice: 0.01, hd95: 1.0, vol_err_abs_pct: 5.0, boundary_mae: 0.01}
